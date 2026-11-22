@@ -40,6 +40,20 @@ void checkCompatibilityMode()
 	}
 }
 
+// Render in the game's VideoConfig key: 0 DirectDraw, 1 Direct3D, 3 Glide; missing counts as 3.
+static DWORD getVideoConfigRender()
+{
+	DWORD render = 3;
+	HKEY key;
+	if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Blizzard Entertainment\\Diablo II\\VideoConfig", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+		DWORD value = 0, size = sizeof(value);
+		if (RegQueryValueExA(key, "Render", NULL, NULL, (LPBYTE)&value, &size) == ERROR_SUCCESS)
+			render = value;
+		RegCloseKey(key);
+	}
+	return render;
+}
+
 void dllAttach(HMODULE hmodule)
 {
 	std::string command_line = GetCommandLineA();
@@ -50,14 +64,32 @@ void dllAttach(HMODULE hmodule)
 		return;
 	}
 
-	bool flag_3dfx = command_line.find("-3dfx") != std::string::npos;
-	flag_3dfx = !flag_3dfx ? *d2::video_mode == 4 : flag_3dfx;
-
-	if ((App.api == Api::Glide && !flag_3dfx) || (App.api == Api::DDraw && flag_3dfx))
-		return;
+	// As in the released 1.3.3 binary, which differs from the published source here: the renderer
+	// comes from the registry value the game uses, not from "-3dfx" or D2gfx's video mode. The
+	// wrapper stays inactive when it isn't the selected one. ESR's launcher relies on this: it
+	// loads glide3x.dll in every mode and writes Render before each start.
+	char path[MAX_PATH] = { 0 };
+	GetModuleFileNameA(hmodule, path, MAX_PATH);
+	if (const char* name = strrchr(path, '\\')) {
+		name++;
+		switch (getVideoConfigRender()) {
+			case 3:
+				App.api = Api::Glide;
+				if (!_stricmp(name, "ddraw.dll"))
+					return;
+				break;
+			case 0:
+				App.api = Api::DDraw;
+				if (!_stricmp(name, "glide3x.dll"))
+					return;
+				break;
+			case 1:
+				return;
+		}
+	}
 
 	if (command_line.find("-w ") != std::string::npos || command_line.find("-w") == command_line.length() - 2) {
-		if (App.api == Api::Glide && flag_3dfx) {
+		if (App.api == Api::Glide) {
 			MessageBoxA(NULL, "D2GL Glide wrapper is not compatible with \"-w\" flag.\nRemove \"-w\" flag and run game again.", "Unsupported argument detected!", MB_OK | MB_ICONWARNING);
 			exit(1);
 		}
