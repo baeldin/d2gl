@@ -87,7 +87,8 @@ FX_ENTRY void FX_CALL grLoadGammaTable(FxU32 nentries, FxU32* red, FxU32* green,
 
 FX_ENTRY void FX_CALL guGammaCorrectionRGB(FxFloat red, FxFloat green, FxFloat blue)
 {
-	GlideWrapper->guGammaCorrectionRGB(red, green, blue);
+	// Empty in the released 1.3.3 binary (unlike the published source): the game calls this
+	// before grSstWinOpen, when GlideWrapper doesn't exist yet.
 }
 
 FX_ENTRY void FX_CALL grTexSource(GrChipID_t tmu, FxU32 startAddress, FxU32 evenOdd, GrTexInfo* info)
