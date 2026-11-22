@@ -148,12 +148,20 @@ $(GLEW_OBJ): $(DEPS)/glew/src/glew.c
 	@echo "  CC    $<"
 	@$(CC) $(ARCH) -O2 -DGLEW_STATIC -DWIN32_LEAN_AND_MEAN -I$(DEPS)/glew/include -c $< -o $@
 
+# the 1-pixel border of mod.glsl, rendered natively and offscreen with Mesa (EGL surfaceless)
+$(BUILD)/frame_test: tests/frame/frame-test.cpp d2gl/src/graphic/shaders/mod.glsl.h
+	@mkdir -p $(BUILD)
+	clang++ -std=c++20 -O2 -DSHADER_H='"$(abspath d2gl/src/graphic/shaders/mod.glsl.h)"' $< -lEGL -lOpenGL -o $@
+
+test-frame: $(BUILD)/frame_test
+	env -u DISPLAY -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/frame_test
+
 clean:
 	rm -rf $(BUILD)/obj $(BUILD)/*.dll $(BUILD)/*.log $(BUILD)/*.o $(PCH)
 
 distclean:
 	rm -rf $(BUILD)
 
-.PHONY: all deps deps-built clean distclean
+.PHONY: all deps deps-built test-frame clean distclean
 
 -include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d)

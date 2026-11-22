@@ -27,6 +27,7 @@ layout(location = 5) in uvec4 Flags;
 layout(location = 6) in vec2 Extra;
 
 uniform mat4 u_MVP;
+uniform vec4 u_Viewport;
 
 out vec4 v_Position;
 out vec2 v_TexCoord;
@@ -39,6 +40,12 @@ out vec2 v_Extra;
 void main()
 {
 	v_Position = u_MVP * vec4(Position, 0.0, 1.0);
+	if (Flags.y == 4u) {
+		// 1-pixel border: put the box's edges on pixel boundaries, so that its outermost pixels
+		// have their centers half a pixel inside, wherever the box is (see the fragment shader)
+		vec2 px = floor((v_Position.xy * 0.5 + 0.5) * u_Viewport.zw + 0.5);
+		v_Position.xy = px / u_Viewport.zw * 2.0 - 1.0;
+	}
 	gl_Position = v_Position;
 	v_TexCoord = TexCoord;
 	v_Color1 = Color1.abgr;
@@ -87,6 +94,8 @@ vec3 greyscale(vec3 color, float str)
 
 void main()
 {
+	vec2 tex_px = fwidth(v_TexCoord); // texture coordinates per screen pixel
+
 	switch(v_Flags.x) {
 		case 1u: FragColor = texture(u_CursorTexture, vec3(v_TexCoord, v_TexIds.x)) * v_Color1; break;
 		case 2u: FragColor = v_Color1; break;
@@ -159,9 +168,13 @@ void main()
 					(v_TexCoord.y >= size2.y && v_TexCoord.y < size3.y) || (v_TexCoord.y < 1.0 - size2.y && v_TexCoord.y >= 1.0 - size3.y))
 					FragColor = v_Color2;
 			break;
-			case 4u:
-				if(v_TexCoord.x < size.x || v_TexCoord.x > 1.0 - size.x || v_TexCoord.y < size.y || v_TexCoord.y > 1.0 - size.y)
+			case 4u: {
+				// the pixels less than a pixel from an edge: exactly one on each side, as the vertex
+				// shader has put the edges on pixel boundaries
+				vec2 lo = v_TexCoord / tex_px, hi = (1.0 - v_TexCoord) / tex_px;
+				if (min(lo.x, hi.x) < 1.0 || min(lo.y, hi.y) < 1.0)
 					FragColor = v_Color2;
+			}
 			break;
 		}
 		if (v_Flags.z > 0u)
