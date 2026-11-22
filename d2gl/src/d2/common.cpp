@@ -20,6 +20,7 @@
 #include "common.h"
 #include "funcs.h"
 #include "helpers.h"
+#include "modules/loot_filter.h"
 #include "modules/motion_prediction.h"
 #include "stubs.h"
 
@@ -255,6 +256,8 @@ void initHooks()
 	DetourAttach(&(PVOID&)getFontHeight, getFontHeightHooked);
 	DetourAttach(&(PVOID&)setTextSize, setTextSizeHooked);
 	DetourTransactionCommit();
+
+	modules::LootFilter::Instance().init();
 }
 
 void destroyHooks()

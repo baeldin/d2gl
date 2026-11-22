@@ -68,7 +68,7 @@ public:
 	Font(GlyphSet* glyph_set, const FontCreateInfo& font_ci);
 	~Font() = default;
 
-	inline void setSize() { m_font_size = m_size * App.hd_text.scale.value, m_scale = m_font_size / 32.0f, m_smoothness = m_font_size; }
+	inline void setSize(float factor = 1.0f) { m_font_size = m_size * App.hd_text.scale.value * factor, m_scale = m_font_size / 32.0f, m_smoothness = m_font_size; }
 	inline void setAlign(TextAlign align) { m_align = align; }
 	inline void setShadow(uint8_t level = 0) { m_shadow_level = level; }
 	inline void setMasking(bool masking) { m_masking = masking; }

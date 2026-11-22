@@ -21,6 +21,7 @@
 #include "common.h"
 #include "helpers.h"
 #include "modules/hd_text.h"
+#include "modules/loot_filter.h"
 #include "modules/motion_prediction.h"
 #include "stubs.h"
 
@@ -186,6 +187,8 @@ void gameDrawBegin()
 {
 	if (App.game.screen == GameScreen::Loading || App.game.screen == GameScreen::Menu)
 		App.game.screen = GameScreen::InGame;
+
+	modules::LootFilter::Instance().onGameFrame();
 }
 
 void automapDrawBegin()

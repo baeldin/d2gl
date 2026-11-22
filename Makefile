@@ -41,7 +41,7 @@ CXXFLAGS := $(ARCH) -std=c++20 -O2 -fms-extensions -fasm-blocks -fdeclspec -fno-
 D2GL_SRC := $(addprefix d2gl/src/, app.cpp d2gl.cpp d2/common.cpp d2/funcs.cpp d2/stubs.cpp \
 	graphic/command_buffer.cpp graphic/context.cpp graphic/frame_buffer.cpp graphic/object.cpp \
 	graphic/pipeline.cpp graphic/texture.cpp graphic/uniform_buffer.cpp graphic/upscaler.cpp \
-	helpers.cpp log.cpp modules/hd_cursor.cpp modules/hd_text.cpp modules/hd_text/glyph_set.cpp \
+	helpers.cpp log.cpp modules/hd_cursor.cpp modules/loot_filter.cpp modules/hd_text.cpp modules/hd_text/glyph_set.cpp \
 	modules/hd_text/font.cpp modules/mini_map.cpp modules/motion_prediction.cpp option/ini.cpp \
 	option/menu.cpp patch.cpp win32.cpp)
 IMGUI_SRC := $(addprefix d2gl/vendor/include/imgui/, imgui.cpp imgui_draw.cpp imgui_impl_opengl3.cpp \
@@ -148,6 +148,18 @@ $(GLEW_OBJ): $(DEPS)/glew/src/glew.c
 	@echo "  CC    $<"
 	@$(CC) $(ARCH) -O2 -DGLEW_STATIC -DWIN32_LEAN_AND_MEAN -I$(DEPS)/glew/include -c $< -o $@
 
+# Loot filter test (tests/loot_filter/test.cpp): needs wine and the client's .bin tables.
+#   make test CLIENT=../client
+CLIENT ?= ../client
+$(BUILD)/loot_filter_test.exe: tests/loot_filter/test.cpp d2gl/src/modules/loot_filter.cpp d2gl/src/modules/loot_filter.h
+	@mkdir -p $(dir $@)
+	@echo "  CXX   $<"
+	@$(CXX) $(ARCH) -std=c++20 -O1 -static -Itests/loot_filter/stub -Id2gl/src/modules -o $@ $<
+
+test: $(BUILD)/loot_filter_test.exe
+	@mkdir -p $(BUILD)/test
+	cd $(BUILD)/test && env -u DISPLAY -u WAYLAND_DISPLAY WINEDEBUG=-all wine ../loot_filter_test.exe "Z:$(subst /,\\,$(abspath $(CLIENT)))\\Data\\global\\excel"
+
 # the 1-pixel border of mod.glsl, rendered natively and offscreen with Mesa (EGL surfaceless)
 $(BUILD)/frame_test: tests/frame/frame-test.cpp d2gl/src/graphic/shaders/mod.glsl.h
 	@mkdir -p $(BUILD)
@@ -162,6 +174,6 @@ clean:
 distclean:
 	rm -rf $(BUILD)
 
-.PHONY: all deps deps-built test-frame clean distclean
+.PHONY: all deps deps-built test test-frame clean distclean
 
 -include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d)

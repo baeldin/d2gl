@@ -1,0 +1,77 @@
+# Loot filter, read by D2GL (glide3x.dll) at the start of every game.
+#
+# Profiles: each .txt file in this folder is one, named after the file (this one is "default").
+# Copy this file under a new name to make another. In the game, type into the chat:
+#   .filter listprofiles     lists the profiles
+#   .filter profile hell     loads hell.txt, and keeps it as your profile from then on
+#   .filter profile          shows which profile is active
+# The active profile is kept in profile.ini in this folder; "default" until you choose one.
+# Items already on the ground get the new profile's colors and frames at once. Which items are
+# hidden changes when items come into view again: leave the area and come back.
+#
+# Edit a profile, then join a new game, or load it again with .filter profile. The chat shows
+# how many rules were read, and which lines were skipped and why.
+#
+# Rules apply to items as they appear on the ground. One rule per line. The first rule that
+# matches an item decides:
+#   hide ...   the item isn't shown at all, and can't be picked up
+#   show ...   the item is shown; style options change its name label
+# Items no rule matches are shown as usual. Items you drop yourself are never hidden.
+# A line starting with # is a comment, and so is anything after a # that follows a space.
+#
+# Conditions. All of a rule's conditions must match; a list matches if any of its values does.
+#   code=r33,r32       item codes, as in the item database
+#   type=ring,amul     item types (ItemTypes.txt), including their sub-types: weap and armo
+#                      are all weapons and armor, char all charms, rune all runes, ring all rings
+#   quality=magic,rare inferior normal superior magic set rare unique crafted
+#                      (runes, gems, potions and the like are normal)
+#   tier=exceptional   weapons and armor by tier: normal exceptional elite (exc also works);
+#                      other items, quest weapons and magic arrows have no tier and never match
+#   ilvl>=30           item level, with = < <= > >= (items without one never match);
+#                      ilvl>=35 ilvl<70 is a range
+#   gold<1000          gold piles by amount, with = < <= > >=
+#   eth sock ident     ethereal, socketed, identified; !eth !sock !ident for the opposite
+#
+# Style, for show rules:
+#   color=FF8000       text color
+#   size=1.3           text size, times the normal one (0.5 to 3)
+#   bg=00000099        background color
+#   frame=FFD700       outline around the label
+# Colors are RRGGBB, RRGGBBAA where AA is the opacity (00 clear to FF solid), or one of the
+# game's text colors by name:
+#   white      FEFEFE   normal items
+#   red        FE6950
+#   green      25FE00   set items
+#   blue       7B7BFE   magic items
+#   gold       DFB679   unique items
+#   gray       7B7B7B   socketed and ethereal items (grey works too)
+#   black      000000
+#   tan        D9CD8E
+#   orange     FFB200   crafted items, runes
+#   yellow     EBEB75   rare items
+#   darkgreen  008C00
+#   purple     B700FF
+# Styles need D2GL's HD text (on by default) in Glide mode; with HD text off, items are still
+# hidden but labels look as usual. In Direct3D and DirectDraw mode the filter doesn't work.
+
+# --- always keep: keys, super potions, throwing potions ---
+show code=key,hp5,mp5,gps,ops,gpm,opm,gpl,opl
+
+# --- highlights ---
+show type=rune color=orange frame=orange
+show quality=unique frame=gold
+show quality=set frame=green
+
+# --- hide ---
+hide code=yps,wms,aqv,cqv,tsc,isc                    # antidote, thawing potion, arrows, bolts, scrolls
+hide type=weap,armo quality=inferior !eth !sock
+
+# --- more examples (remove the # to use them) ---
+#show type=rune size=1.4 color=orange bg=301000C0 frame=FF8000
+#show type=char quality=unique color=gold size=1.2 frame=gold
+#show type=ring,amul quality=rare frame=yellow
+#hide type=weap,armo quality=normal,superior,magic !eth !sock
+#hide tier=normal quality=normal,superior,magic !eth !sock
+#show tier=elite quality=unique,set size=1.2
+#hide type=char quality=magic ilvl<40
+#hide gold<500

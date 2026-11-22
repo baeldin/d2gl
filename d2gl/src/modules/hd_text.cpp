@@ -21,10 +21,27 @@
 #include "d2/common.h"
 #include "d2/stubs.h"
 #include "modules/mini_map.h"
+#include "modules/loot_filter.h"
 #include "modules/motion_prediction.h"
 #include "option/menu.h"
 
 namespace d2gl::modules {
+
+// The label without its color codes, for a loot filter style that sets the text color
+static const wchar_t* stripColorCodes(const wchar_t* str)
+{
+	static wchar_t buffer[512];
+	size_t n = 0;
+	for (size_t i = 0; str[i] && n < 511; i++) {
+		if (str[i] == L'\u00FF' && str[i + 1] == L'c' && str[i + 2]) {
+			i += 2;
+			continue;
+		}
+		buffer[n++] = str[i];
+	}
+	buffer[n] = 0;
+	return buffer;
+}
 
 HDText::HDText()
 {
@@ -309,11 +326,25 @@ bool HDText::drawFramedText(const wchar_t* str, int x, int y, uint32_t color, ui
 	float font_size;
 	int line_count = 0;
 	auto font = getFont(1);
-	const auto text_color = g_text_colors.at(getColor(color));
+	auto text_color = g_text_colors.at(getColor(color));
+	uint32_t box_color = m_bg_color;
+	bool font_scaled = false;
 	glm::vec2 pos, padding, box_size, size;
 
 	if (unit && unit->dwType == d2::UnitType::Item) {
 		font = getFont(16);
+		// the item under the cursor, on the ground: its loot filter style
+		const auto style = LootFilter::Instance().getItemStyle(d2::getUnitID(unit));
+		if (style && style->size != 1.0f) {
+			font->setSize(style->size);
+			font_scaled = true;
+		}
+		if (style && style->text_color) {
+			str = stripColorCodes(str);
+			text_color = style->text_color;
+		}
+		if (style && style->bg_color)
+			box_color = style->bg_color;
 		size = font->getTextSize(str);
 		line_count = font->getLineCount();
 		font_size = font->getFontSize();
@@ -322,7 +353,11 @@ bool HDText::drawFramedText(const wchar_t* str, int x, int y, uint32_t color, ui
 		pos = { (float)x - padding.x, (float)y - size.y };
 		pos.y -= ((float)(line_count * 18 + 2) - size.y) / 2.0f;
 		box_size = size + padding * 2.0f;
-		m_object_bg->setFlags(2);
+		if (style && style->frame_color) {
+			m_object_bg->setFlags(2, 4);
+			m_object_bg->setColor(style->frame_color, 2);
+		} else
+			m_object_bg->setFlags(2);
 	} else {
 		font = getFont(14);
 		size = font->getTextSize(str);
@@ -380,7 +415,7 @@ bool HDText::drawFramedText(const wchar_t* str, int x, int y, uint32_t color, ui
 	App.context->toggleDelayPush(true);
 	m_object_bg->setPosition(pos);
 	m_object_bg->setSize(box_size);
-	m_object_bg->setColor(m_bg_color, 1);
+	m_object_bg->setColor(box_color, 1);
 	m_object_bg->setExtra(box_size);
 	App.context->pushObject(m_object_bg);
 
@@ -390,6 +425,8 @@ bool HDText::drawFramedText(const wchar_t* str, int x, int y, uint32_t color, ui
 	font->setAlign(TextAlign::Center);
 	font->drawText(str, pos + padding, text_color, true);
 	App.context->toggleDelayPush(false);
+	if (font_scaled)
+		font->setSize();
 
 	return true;
 }
@@ -406,8 +443,9 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 	float font_size;
 	int line_count = 0;
 	auto font = getFont(m_text_size);
-	const auto text_color = g_text_colors.at(getColor(color));
+	auto text_color = g_text_colors.at(getColor(color));
 	uint32_t bg_color = m_bg_color;
+	bool font_scaled = false;
 	glm::vec2 padding, back_pos, text_pos, size;
 
 	if (rect_transparency == 2) {
@@ -424,28 +462,48 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 		m_object_bg->setExtra(size + padding * 2.0f);
 	} else {
 		font = getFont(16);
+		// an item label on the ground (Alt): its loot filter style
+		const auto style = LootFilter::Instance().getLabelStyle(str);
+		const float factor = style ? style->size : 1.0f;
+		if (factor != 1.0f) {
+			font->setSize(factor);
+			font_scaled = true;
+		}
+		if (style && style->text_color) {
+			str = stripColorCodes(str);
+			text_color = style->text_color;
+		}
 		size = font->getTextSize(str);
 		line_count = font->getLineCount();
 		font_size = font->getFontSize();
 
+		// centred in the game's label rectangle, which getFramedTextSize scaled by the same factor
 		padding = { 3.4f, glm::max(1.4f, (18.0f - font_size) / 2.0f) };
 		back_pos = { (float)x + 5.0f, (float)y - size.y };
-		back_pos.y -= ((float)(line_count * 18 + 2) - size.y) / 2.0f;
+		back_pos.y -= ((float)(line_count * 18 + 2) * factor - size.y) / 2.0f;
 		text_pos = { back_pos.x, back_pos.y + font_size };
 
 		if (rect_transparency == 1)
-			bg_color = m_alt_bg_color;
+			bg_color = style && style->bg_color ? style->bg_color : m_alt_bg_color;
 		else if (rect_transparency == 5)
 			bg_color = m_alt_bg_hovered;
 
-		const float ext = glm::max(glm::min((float)(size.x * 0.1), 15.0f), 10.0f);
-		padding.x += ext;
-		back_pos.x -= ext;
-		text_pos.x -= ext;
-		const float ext_normal = ext / (size.x + 10.0f);
+		if (style && style->frame_color) {
+			// a solid box with a 1-pixel outline, instead of the one that fades out at the sides
+			padding.x += 2.0f;
+			m_object_bg->setFlags(2, 4);
+			m_object_bg->setColor(style->frame_color, 2);
+			m_object_bg->setExtra(size + padding * 2.0f);
+		} else {
+			const float ext = glm::max(glm::min((float)(size.x * 0.1), 15.0f), 10.0f);
+			padding.x += ext;
+			back_pos.x -= ext;
+			text_pos.x -= ext;
+			const float ext_normal = ext / (size.x + 10.0f);
 
-		m_object_bg->setFlags(6);
-		m_object_bg->setExtra({ ext_normal, 1.0f - ext_normal });
+			m_object_bg->setFlags(6);
+			m_object_bg->setExtra({ ext_normal, 1.0f - ext_normal });
+		}
 	}
 
 	m_object_bg->setPosition(back_pos);
@@ -457,6 +515,8 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 	font->setMasking(false);
 	font->setAlign(TextAlign::Center);
 	font->drawText(str, text_pos + padding, text_color, true);
+	if (font_scaled)
+		font->setSize();
 
 	return true;
 }
@@ -555,6 +615,12 @@ uint32_t HDText::getFramedTextSize(const wchar_t* str, uint32_t* width, uint32_t
 
 	*width = (uint32_t)(size.x + (m_text_size == 1 ? 10 : 0));
 	*height = m_text_size == 1 ? (font->getLineCount() * 18 + 2) : (uint32_t)size.y;
+
+	// a loot filter label with another text size: the game spaces the labels by this rectangle
+	if (const auto style = LootFilter::Instance().getLabelStyle(str); style && style->size != 1.0f) {
+		*width = (uint32_t)(*width * style->size + 0.5f);
+		*height = (uint32_t)(*height * style->size + 0.5f);
+	}
 	m_last_text_width = *width;
 	m_last_text_height = *height;
 
