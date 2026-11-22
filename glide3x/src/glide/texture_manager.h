@@ -53,6 +53,8 @@ class TextureManager {
 	std::map<uint16_t, TextureManagerData> m_data;
 	SubTextureCounts m_size_counts;
 
+	const SubTextureInfo* findSubTextureInfo(uint32_t address, uint16_t size, uint16_t width, uint16_t height, uint32_t frame_count);
+
 public:
 	TextureManager(const SubTextureCounts& size_counts);
 	~TextureManager() = default;

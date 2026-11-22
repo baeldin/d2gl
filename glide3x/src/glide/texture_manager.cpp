@@ -73,7 +73,38 @@ TextureManager::TextureManager(const SubTextureCounts& size_counts)
 	}
 }
 
+// ESR: a size class's atlas runs full over a long session, because a slot only comes back when
+// the same Glide address is sourced again with another texture of that class. Slots held by
+// addresses the game stopped using are lost, and once none is left D2GL draws with the previous
+// texture's atlas coordinates (blocky sprites). When a class is full, this gives back the slots of
+// every cache entry not used in the current frame, then tries once more. Slots used in this frame
+// stay: a frame's uploads are applied before any of its draws, so reusing one would show the new
+// texture in an earlier draw of the same frame. The same logic as the binary patch ESR shipped
+// for the 1.3.3 release (d2gs/documentation/d2gl-texture-atlas.md).
 const SubTextureInfo* TextureManager::getSubTextureInfo(uint32_t address, uint16_t size, uint16_t width, uint16_t height, uint32_t frame_count)
+{
+	if (const auto texture_info = findSubTextureInfo(address, size, width, height, frame_count))
+		return texture_info;
+
+	auto& data = m_data[size];
+	if (!data.available.empty())
+		return nullptr;
+
+	for (auto& entry : data.cache) {
+		if (entry.second.last_used_frame == frame_count)
+			continue;
+		for (auto& item : entry.second.items)
+			data.available[item.second] = true;
+		entry.second.items.clear();
+	}
+
+	if (data.available.empty())
+		return nullptr;
+
+	return findSubTextureInfo(address, size, width, height, frame_count);
+}
+
+const SubTextureInfo* TextureManager::findSubTextureInfo(uint32_t address, uint16_t size, uint16_t width, uint16_t height, uint32_t frame_count)
 {
 	if (g_glide_texture.hash.find(address) == g_glide_texture.hash.end())
 		return nullptr;
