@@ -28,7 +28,10 @@ export SOURCE_DATE_EPOCH := $(shell git log -1 --format=%ct 2>/dev/null || echo 
 # -fasm-blocks, -fdeclspec:  MSVC __asm blocks and __declspec(naked) in d2/stubs.cpp
 # -fno-auto-import:          keep the naked stubs free of the loads clang adds for imported data
 # -msse2 -mfpmath=sse:       the projects' /arch:SSE2
-ARCH     := --target=$(HOST) -msse2 -mfpmath=sse
+# -femulated-tls:            thread_local through TlsAlloc/TlsGetValue, as in the GCC-built
+#                            libraries, instead of the PE's implicit TLS (crashed on a player's
+#                            Windows on the first thread_local, in stb_image)
+ARCH     := --target=$(HOST) -msse2 -mfpmath=sse -femulated-tls
 # UNICODE: the projects' CharacterSet is Unicode.
 DEFINES  := -DWIN32 -DGLEW_STATIC -DNDEBUG -DGLIDE3X_EXPORTS -D_WINDOWS -D_USRDLL -DUNICODE -D_UNICODE
 CXXFLAGS := $(ARCH) -std=c++20 -O2 -fms-extensions -fasm-blocks -fdeclspec -fno-auto-import \
