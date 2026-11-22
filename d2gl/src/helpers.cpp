@@ -157,13 +157,46 @@ std::string getLangString(bool path)
 	return "English";
 }
 
+// The game version from the loaded D2Client.dll's entry point, as the released 1.3.3 binary does
+// (the published source only reads game.exe's file version, so it fails when the game runs
+// in another process, such as ESR's launcher). Only the 1.10f value is ported: this build is
+// for ESR, which is 1.10f.
+HMODULE getOrLoadModule(LPCSTR module);
+
+static Version getVersionFromModules()
+{
+	const auto base = (const uint8_t*)getOrLoadModule("D2Client.dll");
+	if (!base || ((const IMAGE_DOS_HEADER*)base)->e_magic != IMAGE_DOS_SIGNATURE)
+		return Version::Unknown;
+
+	const auto nt = (const IMAGE_NT_HEADERS*)(base + ((const IMAGE_DOS_HEADER*)base)->e_lfanew);
+	if (nt->Signature != IMAGE_NT_SIGNATURE)
+		return Version::Unknown;
+
+	switch (nt->OptionalHeader.AddressOfEntryPoint) {
+		case 0xC1C1D: return Version::V_110;
+	}
+	return Version::Unknown;
+}
+
+static Version getVersionFromGameExe();
+
 Version getVersion()
 {
 	static Version version = Version::Null;
 	if (version != Version::Null)
 		return version;
 
-	version = Version::Unknown;
+	version = getVersionFromGameExe();
+	if (version == Version::Unknown)
+		version = getVersionFromModules();
+
+	return version;
+}
+
+static Version getVersionFromGameExe()
+{
+	Version version = Version::Unknown;
 
 	DWORD ver_handle = 0;
 	DWORD ver_size = GetFileVersionInfoSizeA(EXE_GAME, &ver_handle);
