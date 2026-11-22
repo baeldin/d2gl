@@ -98,15 +98,16 @@ __declspec(naked) void uiDrawEndStub()
 	}
 }
 
+// clang allows only asm in a naked function: the static is at file scope and the label is in the asm block.
+static void* drawUnitStubStack_return_addr = nullptr;
+
 __declspec(naked) void drawUnitStubStack()
 {
-	static void* return_addr = nullptr;
-
 	__asm
 	{
 		push eax
 		push edx
-		lea edx, return_addr
+		lea edx, drawUnitStubStack_return_addr
 		mov eax, dword ptr[esp + 0x08]
 		mov dword ptr[edx], eax
 		lea eax, patch_return_addr
@@ -116,20 +117,16 @@ __declspec(naked) void drawUnitStubStack()
 		mov dword ptr[edx], eax
 		pop edx
 		pop eax
-	}
+		jmp drawUnit
 
-	__asm jmp drawUnit
-
-	patch_return_addr :
-	__asm
-	{
+	patch_return_addr:
 		push eax
 		push eax
 		push edx
 		lea edx, currently_drawing_unit
 		xor eax, eax
 		mov dword ptr[edx], eax
-		lea edx, return_addr
+		lea edx, drawUnitStubStack_return_addr
 		mov eax, dword ptr[edx]
 		mov dword ptr[esp + 0x08], eax
 		pop edx
@@ -137,16 +134,17 @@ __declspec(naked) void drawUnitStubStack()
 		ret
 	}
 }
+
+// clang allows only asm in a naked function: the static is at file scope and the label is in the asm block.
+static void* drawUnitStubESI_return_addr = nullptr;
 
 __declspec(naked) void drawUnitStubESI()
 {
-	static void* return_addr = nullptr;
-
 	__asm
 	{
 		push eax
 		push edx
-		lea edx, return_addr
+		lea edx, drawUnitStubESI_return_addr
 		mov eax, dword ptr[esp + 0x08]
 		mov dword ptr[edx], eax
 		lea eax, patch_return_addr
@@ -155,20 +153,16 @@ __declspec(naked) void drawUnitStubESI()
 		mov dword ptr[edx], esi
 		pop edx
 		pop eax
-	}
+		jmp drawUnit
 
-	__asm jmp drawUnit
-
-	patch_return_addr :
-	__asm
-	{
+	patch_return_addr:
 		push eax
 		push eax
 		push edx
 		lea edx, currently_drawing_unit
 		xor eax, eax
 		mov dword ptr[edx], eax
-		lea edx, return_addr
+		lea edx, drawUnitStubESI_return_addr
 		mov eax, dword ptr[edx]
 		mov dword ptr[esp + 0x08], eax
 		pop edx
@@ -176,16 +170,17 @@ __declspec(naked) void drawUnitStubESI()
 		ret
 	}
 }
+
+// clang allows only asm in a naked function: the static is at file scope and the label is in the asm block.
+static void* drawMissileStub_return_addr = nullptr;
 
 __declspec(naked) void drawMissileStub()
 {
-	static void* return_addr = nullptr;
-
 	__asm
 	{
 		push eax
 		push edx
-		lea edx, return_addr
+		lea edx, drawMissileStub_return_addr
 		mov eax, dword ptr[esp + 0x08]
 		mov dword ptr[edx], eax
 		lea eax, patch_return_addr
@@ -194,20 +189,16 @@ __declspec(naked) void drawMissileStub()
 		mov dword ptr[edx], esi
 		pop edx
 		pop eax
-	}
+		jmp drawMissile
 
-	__asm jmp drawMissile
-
-	patch_return_addr :
-	__asm
-	{
+	patch_return_addr:
 		push eax
 		push eax
 		push edx
 		lea edx, currently_drawing_unit
 		xor eax, eax
 		mov dword ptr[edx], eax
-		lea edx, return_addr
+		lea edx, drawMissileStub_return_addr
 		mov eax, dword ptr[edx]
 		mov dword ptr[esp + 0x08], eax
 		pop edx
@@ -216,15 +207,16 @@ __declspec(naked) void drawMissileStub()
 	}
 }
 
+// clang allows only asm in a naked function: the static is at file scope and the label is in the asm block.
+static void* drawWeatherParticlesStub_return_addr = nullptr;
+
 __declspec(naked) void drawWeatherParticlesStub()
 {
-	static void* return_addr = nullptr;
-
 	__asm
 	{
 		push eax
 		push edx
-		lea edx, return_addr
+		lea edx, drawWeatherParticlesStub_return_addr
 		mov eax, dword ptr[esp + 0x08]
 		mov dword ptr[edx], eax
 		lea eax, patch_return_addr
@@ -238,20 +230,16 @@ __declspec(naked) void drawWeatherParticlesStub()
 		mov dword ptr[edx], eax
 		pop edx
 		pop eax
-	}
+		jmp drawWeatherParticles
 
-	__asm jmp drawWeatherParticles
-
-	patch_return_addr :
-	__asm
-	{
+	patch_return_addr:
 		push eax
 		push eax
 		push edx
 		lea edx, currently_drawing_weather_particles
 		xor eax, eax
 		mov dword ptr[edx], eax
-		lea edx, return_addr
+		lea edx, drawWeatherParticlesStub_return_addr
 		mov eax, dword ptr[edx]
 		mov dword ptr[esp + 0x08], eax
 		pop edx
@@ -260,15 +248,16 @@ __declspec(naked) void drawWeatherParticlesStub()
 	}
 }
 
+// clang allows only asm in a naked function: the static is at file scope and the label is in the asm block.
+static void* drawWeatherParticlesStub114d_return_addr = nullptr;
+
 __declspec(naked) void drawWeatherParticlesStub114d()
 {
-	static void* return_addr = nullptr;
-
 	__asm
 	{
 		push eax
 		push edx
-		lea edx, return_addr
+		lea edx, drawWeatherParticlesStub114d_return_addr
 		mov eax, dword ptr[esp + 0x08]
 		mov dword ptr[edx], eax
 		lea eax, patch_return_addr
@@ -282,20 +271,16 @@ __declspec(naked) void drawWeatherParticlesStub114d()
 		mov dword ptr[edx], eax
 		pop edx
 		pop eax
-	}
+		jmp drawWeatherParticles
 
-	__asm jmp drawWeatherParticles
-
-	patch_return_addr :
-	__asm
-	{
+	patch_return_addr:
 		push eax
 		push eax
 		push edx
 		lea edx, currently_drawing_weather_particles
 		xor eax, eax
 		mov dword ptr[edx], eax
-		lea edx, return_addr
+		lea edx, drawWeatherParticlesStub114d_return_addr
 		mov eax, dword ptr[edx]
 		mov dword ptr[esp + 0x08], eax
 		pop edx

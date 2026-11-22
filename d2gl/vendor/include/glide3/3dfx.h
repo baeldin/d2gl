@@ -55,7 +55,11 @@ typedef struct { float r, g, b, a; } FxColor4;
 ** export macros
 */
 
-#if defined(__MSC__)
+#if defined(__MINGW32__) && defined(__MSC__)
+   /* mingw build: stdcall, exported under the MSVC names by glide3x/glide3x.mingw.def */
+#  define FX_ENTRY
+#  define FX_CALL  __stdcall
+#elif defined(__MSC__)
 #  if defined (MSVC16)
 #    define FX_ENTRY 
 #    define FX_CALL

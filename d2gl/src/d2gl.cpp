@@ -19,11 +19,18 @@
 #include "pch.h"
 #include "d2gl.h"
 
+/* The mingw build exports these through glide3x/glide3x.mingw.def, under the names MSVC gives them. */
+#ifdef __MINGW32__
+#define D2GL_EXPORT
+#else
+#define D2GL_EXPORT __declspec(dllexport)
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-__declspec(dllexport) BOOL __stdcall d2glConfigQueryImpl(D2GLConfigId config_id)
+D2GL_EXPORT BOOL __stdcall d2glConfigQueryImpl(D2GLConfigId config_id)
 {
 	switch (config_id) {
 		case D2GL_CONFIG_VSYNC: return d2gl::App.vsync;
@@ -39,7 +46,7 @@ __declspec(dllexport) BOOL __stdcall d2glConfigQueryImpl(D2GLConfigId config_id)
 	return FALSE;
 }
 
-__declspec(dllexport) void __stdcall setCustomScreenSize(uint32_t width, uint32_t height)
+D2GL_EXPORT void __stdcall setCustomScreenSize(uint32_t width, uint32_t height)
 {
 	d2gl::App.game.custom_size = { width, height };
 }

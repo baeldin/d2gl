@@ -1054,6 +1054,21 @@ BOOL WINAPI DetourVirtualProtectSameExecute(_In_  PVOID pAddress,
 #endif // DETOURS_INTERNAL
 #endif // __cplusplus
 
+#if defined(__cplusplus) && defined(__MINGW32__)
+// MSVC converts a function pointer to PVOID implicitly, clang doesn't: D2GL passes its hook
+// functions to DetourAttach/DetourDetach directly.
+template <typename F>
+inline LONG DetourAttach(_Inout_ PVOID* ppPointer, _In_ F* pDetour)
+{
+	return DetourAttach(ppPointer, (PVOID)pDetour);
+}
+template <typename F>
+inline LONG DetourDetach(_Inout_ PVOID* ppPointer, _In_ F* pDetour)
+{
+	return DetourDetach(ppPointer, (PVOID)pDetour);
+}
+#endif
+
 #endif // _DETOURS_H_
 //
 ////////////////////////////////////////////////////////////////  End of File.
