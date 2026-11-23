@@ -168,12 +168,20 @@ $(BUILD)/frame_test: tests/frame/frame-test.cpp d2gl/src/graphic/shaders/mod.gls
 test-frame: $(BUILD)/frame_test
 	env -u DISPLAY -u WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE=1 $(BUILD)/frame_test
 
+# the boxes of item labels on the ground against D2Client's label placement, natively
+$(BUILD)/label_box_test: tests/label_box/label-box-test.cpp d2gl/src/modules/hd_text/label_box.h
+	@mkdir -p $(BUILD)
+	clang++ -std=c++20 -O2 -Id2gl/src/modules $< -o $@
+
+test-label: $(BUILD)/label_box_test
+	$(BUILD)/label_box_test
+
 clean:
 	rm -rf $(BUILD)/obj $(BUILD)/*.dll $(BUILD)/*.log $(BUILD)/*.o $(PCH)
 
 distclean:
 	rm -rf $(BUILD)
 
-.PHONY: all deps deps-built test test-frame clean distclean
+.PHONY: all deps deps-built test test-frame test-label clean distclean
 
 -include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d)

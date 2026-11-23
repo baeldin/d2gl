@@ -18,6 +18,7 @@
 
 #include "pch.h"
 #include "hd_text.h"
+#include "hd_text/label_box.h"
 #include "d2/common.h"
 #include "d2/stubs.h"
 #include "modules/mini_map.h"
@@ -349,11 +350,13 @@ bool HDText::drawFramedText(const wchar_t* str, int x, int y, uint32_t color, ui
 		line_count = font->getLineCount();
 		font_size = font->getFontSize();
 
-		padding = { 3.4f, glm::max(1.4f, (18.0f - font_size) / 2.0f) };
-		pos = { (float)x - padding.x, (float)y - size.y };
-		pos.y -= ((float)(line_count * 18 + 2) - size.y) / 2.0f;
+		// the same box as the item's label on the ground (Alt), see label_box.h
+		const float factor = style ? style->size : 1.0f;
+		const bool frame = style && style->frame_color;
+		padding = { label_box::padX(factor, frame), label_box::padY(size.y, line_count, factor) };
+		pos = { (float)x - padding.x, label_box::boxTop((float)y, line_count, factor) };
 		box_size = size + padding * 2.0f;
-		if (style && style->frame_color) {
+		if (frame) {
 			m_object_bg->setFlags(2, 4);
 			m_object_bg->setColor(style->frame_color, 2);
 		} else
@@ -465,6 +468,7 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 		// an item label on the ground (Alt): its loot filter style
 		const auto style = LootFilter::Instance().getLabelStyle(str);
 		const float factor = style ? style->size : 1.0f;
+		const bool frame = style && style->frame_color;
 		if (factor != 1.0f) {
 			font->setSize(factor);
 			font_scaled = true;
@@ -477,10 +481,10 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 		line_count = font->getLineCount();
 		font_size = font->getFontSize();
 
-		// centred in the game's label rectangle, which getFramedTextSize scaled by the same factor
-		padding = { 3.4f, glm::max(1.4f, (18.0f - font_size) / 2.0f) };
-		back_pos = { (float)x + 5.0f, (float)y - size.y };
-		back_pos.y -= ((float)(line_count * 18 + 2) * factor - size.y) / 2.0f;
+		// fitted to the game's label rectangle, which getFramedTextSize scaled by the same factor:
+		// at any size, stacked labels keep the 1-pixel gap they have at size 1 (label_box.h)
+		padding = { label_box::padX(factor, frame), label_box::padY(size.y, line_count, factor) };
+		back_pos = { label_box::textLeft((float)x, factor) - padding.x, label_box::boxTop((float)y, line_count, factor) };
 		text_pos = { back_pos.x, back_pos.y + font_size };
 
 		if (rect_transparency == 1)
@@ -488,9 +492,8 @@ bool HDText::drawRectangledText(const wchar_t* str, int x, int y, uint32_t rect_
 		else if (rect_transparency == 5)
 			bg_color = m_alt_bg_hovered;
 
-		if (style && style->frame_color) {
+		if (frame) {
 			// a solid box with a 1-pixel outline, instead of the one that fades out at the sides
-			padding.x += 2.0f;
 			m_object_bg->setFlags(2, 4);
 			m_object_bg->setColor(style->frame_color, 2);
 			m_object_bg->setExtra(size + padding * 2.0f);
@@ -619,7 +622,7 @@ uint32_t HDText::getFramedTextSize(const wchar_t* str, uint32_t* width, uint32_t
 	// a loot filter label with another text size: the game spaces the labels by this rectangle
 	if (const auto style = LootFilter::Instance().getLabelStyle(str); style && style->size != 1.0f) {
 		*width = (uint32_t)(*width * style->size + 0.5f);
-		*height = (uint32_t)(*height * style->size + 0.5f);
+		*height = m_text_size == 1 ? label_box::slotHeight(font->getLineCount(), style->size) : (uint32_t)(*height * style->size + 0.5f);
 	}
 	m_last_text_width = *width;
 	m_last_text_height = *height;

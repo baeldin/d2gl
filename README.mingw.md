@@ -109,6 +109,14 @@ old default profile (`new_char`) did, plus a few highlights.
   `+0x117028`) and to the label of the item under the cursor (`drawFramedText`).
   `getFramedTextSize` scales the label size by the same factor, so the game spaces the labels for it.
   A frame draws a solid box with a 1-pixel outline instead of the box that fades out at the sides.
+- **Box size** (`hd_text/label_box.h`): D2Client makes the label rectangle `top = y - h + 4`,
+  `bottom = y` from the measured height h and moves a colliding label up to
+  `bottom = other.top - 3`, so stacked labels are h - 1 apart. Upstream draws an 18-pixel box for
+  h = 20, a 1-pixel gap, but kept it at least 18 for any font size, so labels smaller than 1
+  overlapped (by 9 pixels at 0.5). The box is now h - 2 at every size, its padding scales with
+  the size, and the text stays centred in the rectangle. Size 1 without a frame is upstream's box.
+  `make test-label` (native) checks it against the game's placement: all sizes 0.5 to 3, mixed
+  sizes, up/down/sideways moves, half-float positions, 11 output scales.
 - **The outline** is `mod.glsl`'s border mode (flags y = 4, also used upstream for the chat input
   box). Upstream decides it in texture coordinates, 1/(scale × box size) from each edge. Box
   positions and sizes are half floats in `VertexMod`, so at 1:1 an edge often falls exactly on a
