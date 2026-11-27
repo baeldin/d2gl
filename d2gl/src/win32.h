@@ -63,6 +63,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
 void setWindow(HWND hwnd);
 void setWindowRect();
+void followGameAspect();
 void setWindowMetrics();
 void setCursorLock();
 void setCursorUnlock();

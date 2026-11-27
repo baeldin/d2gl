@@ -72,6 +72,7 @@ struct D2GLApp {
 		bool centered = true;
 		bool dark_mode = true;
 		bool resized = false;
+		bool game_aspect = true; // ESR: windowed, the window takes the game's aspect (window_size.h)
 	} window;
 
 	struct {

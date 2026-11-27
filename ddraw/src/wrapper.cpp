@@ -97,6 +97,7 @@ HRESULT Wrapper::setDisplayMode(DWORD width, DWORD height, DWORD bpp)
 	trace_log("Game requested screen size: %d x %d", App.game.size.x, App.game.size.y);
 
 	if (!App.video_test && App.hwnd && old_size != App.game.size) {
+		win32::followGameAspect();
 		win32::setWindowMetrics();
 		win32::windowResize();
 

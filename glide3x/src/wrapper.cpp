@@ -299,6 +299,7 @@ GrContext_t Wrapper::grSstWinOpen(FxU32 hwnd, GrScreenResolution_t screen_resolu
 
 	if (App.hwnd) {
 		if (old_size != App.game.size) {
+			win32::followGameAspect();
 			win32::setWindowMetrics();
 			win32::windowResize();
 		}

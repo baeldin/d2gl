@@ -199,8 +199,11 @@ void Menu::draw()
 				ImGui::Dummy({ 0.0f, 1.0f });
 				ImGui::BeginDisabled(App.resolutions.selected);
 					drawInput2("##ws", "Input custom width & height. (min: 800 x 600)", (glm::ivec2*)(&m_options.window.size_save), { 800, 600 }, { App.desktop_resolution.z, App.desktop_resolution.w });
-					checkChanged(!App.resolutions.selected && App.window.size != m_options.window.size_save);
+					checkChanged(!App.resolutions.selected && App.window.size_save != m_options.window.size_save);
 				ImGui::EndDisabled();
+				drawSeparator();
+				drawCheckbox_m("Game Aspect Ratio", m_options.window.game_aspect, "Window width follows the game resolution.", game_aspect);
+				checkChanged(m_options.window.game_aspect != App.window.game_aspect);
 				drawSeparator();
 				drawCheckbox_m("Centered Window", m_options.window.centered, "Make window centered to desktop screen.", centered_window);
 				checkChanged(m_options.window.centered != App.window.centered);
@@ -254,6 +257,7 @@ void Menu::draw()
 					App.window.fullscreen = m_options.window.fullscreen;
 					App.window.size = m_options.window.size_save;
 					App.window.size_save = m_options.window.size_save;
+					App.window.game_aspect = m_options.window.game_aspect;
 					App.window.centered = m_options.window.centered;
 					App.window.position = m_options.window.position;
 					App.cursor.unlock = m_options.unlock_cursor;
@@ -266,6 +270,7 @@ void Menu::draw()
 					saveBool("Screen", "fullscreen", App.window.fullscreen);
 					saveInt("Screen", "window_width", App.window.size.x);
 					saveInt("Screen", "window_height", App.window.size.y);
+					saveBool("Screen", "window_game_aspect", App.window.game_aspect);
 					saveBool("Screen", "centered_window", App.window.centered);
 					saveInt("Screen", "window_posx", App.window.position.x);
 					saveInt("Screen", "window_posy", App.window.position.y);

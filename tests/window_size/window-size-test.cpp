@@ -1,6 +1,9 @@
-// Checks the viewport of window_size.h: for any window it fits inside, is centred, keeps the
-// game's aspect and fills one side; a window of the game's aspect is filled (no black line).
-// Upstream's truncating viewport is run through windows of the game's aspect to show the line.
+// Checks the window and viewport sizes of window_size.h (ESR window_game_aspect):
+//   - the window has the game's aspect, keeps the configured height when it fits the screen,
+//     and never gets bigger than the screen
+//   - the game then fills that window: no black bars (viewport = window, offset 0)
+//   - for any window, the viewport fits inside, is centred and keeps the game's aspect
+// Upstream's truncating viewport is run through the same windows to show the line it left.
 // Native Linux: clang++ -std=c++20 -Id2gl/src -Id2gl/vendor/include window-size-test.cpp
 
 #include "window_size.h"
@@ -8,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <random>
+#include <vector>
 
 using namespace d2gl::win32;
 
@@ -51,22 +55,67 @@ static bool keepsAspect(const Viewport& vp, glm::uvec2 game)
 
 int main()
 {
-	// windows of the game's aspect (width = height * aspect, rounded): the game fills them
-	const glm::uvec2 games[] = { { 640, 480 }, { 800, 600 }, { 856, 480 }, { 1068, 600 }, { 1280, 720 }, { 1344, 700 }, { 1440, 600 }, { 1280, 1024 } };
+	// SGD2FreeRes's ESR list, D2's own, and other aspects
+	std::vector<glm::uvec2> games = {
+		{ 640, 480 }, { 800, 600 }, { 1024, 768 }, { 856, 480 }, { 1068, 600 }, { 1280, 720 },
+		{ 1344, 700 }, { 1600, 900 }, { 1920, 1080 }, { 1440, 600 }, { 1280, 800 }, { 1280, 1024 },
+	};
+	std::vector<glm::uvec2> screens = {
+		{ 1280, 1024 }, { 1366, 768 }, { 1600, 900 }, { 1920, 1080 }, { 1920, 1200 },
+		{ 2560, 1080 }, { 2560, 1440 }, { 3440, 1440 }, { 3840, 2160 }, { 5120, 1440 },
+	};
+
+	// the cases from the feature request: a 1024x768 window
+	struct Known {
+		glm::uvec2 game, window;
+	} known[] = {
+		{ { 800, 600 }, { 1024, 768 } },
+		{ { 640, 480 }, { 1024, 768 } },
+		{ { 1068, 600 }, { 1367, 768 } },
+		{ { 1280, 720 }, { 1365, 768 } },
+		{ { 856, 480 }, { 1370, 768 } },
+	};
+	for (const auto& k : known) {
+		const auto w = gameAspectWindowSize({ 1024, 768 }, k.game, { 1920, 1080 });
+		CHECK(w == k.window, "%ux%u game: window %ux%u, expected %ux%u", k.game.x, k.game.y, w.x, w.y, k.window.x, k.window.y);
+		CHECK(fills(fitViewport(w, k.game), w), "%ux%u game: bars in %ux%u", k.game.x, k.game.y, w.x, w.y);
+	}
+
+	// too wide for the screen: shrinks with the aspect
+	{
+		const auto w = gameAspectWindowSize({ 1920, 1080 }, { 1068, 600 }, { 1920, 1080 });
+		CHECK(w == glm::uvec2(1920, 1079), "1068x600 at 1080 on 1920x1080: %ux%u", w.x, w.y);
+	}
+	// no game size yet: the configured size
+	CHECK(gameAspectWindowSize({ 1024, 768 }, { 0, 0 }, { 1920, 1080 }) == glm::uvec2(1024, 768), "no game size");
+
 	long cases = 0, bars = 0, upstream_bars = 0;
 	for (const auto& game : games) {
-		for (uint32_t height = 600; height <= 2160; height++) {
-			const glm::uvec2 w = { (uint32_t)std::lround(height * (double)game.x / game.y), height };
-			const auto vp = fitViewport(w, game);
-			cases++;
-			if (!fills(vp, w))
-				bars++;
-			CHECK(fills(vp, w), "%ux%u in window %ux%u: viewport %ux%u at %d,%d", game.x, game.y, w.x, w.y, vp.size.x, vp.size.y, vp.offset.x, vp.offset.y);
-			if (!fills(upstreamViewport(w, game), w))
-				upstream_bars++;
+		for (const auto& screen : screens) {
+			for (uint32_t height = 600; height <= 2160; height++) {
+				const glm::uvec2 configured = { 1024, height };
+				const auto w = gameAspectWindowSize(configured, game, screen);
+				cases++;
+
+				CHECK(w.x <= screen.x && w.y <= screen.y, "%ux%u in %ux%u: window %ux%u bigger than the screen", game.x, game.y, screen.x, screen.y, w.x, w.y);
+				CHECK(w.y <= height, "height %u grew to %u", height, w.y);
+
+				const bool fits = height <= screen.y && std::lround(height * (double)game.x / game.y) <= screen.x;
+				if (fits)
+					CHECK(w.y == height, "%ux%u in %ux%u: height %u not kept (%u)", game.x, game.y, screen.x, screen.y, height, w.y);
+				else
+					CHECK(w.x == screen.x || w.y == screen.y, "%ux%u in %ux%u, height %u: shrunk to %ux%u, not to the screen", game.x, game.y, screen.x, screen.y, height, w.x, w.y);
+
+				const auto vp = fitViewport(w, game);
+				if (!fills(vp, w))
+					bars++;
+				CHECK(fills(vp, w), "%ux%u in window %ux%u: viewport %ux%u at %d,%d", game.x, game.y, w.x, w.y, vp.size.x, vp.size.y, vp.offset.x, vp.offset.y);
+
+				if (!fills(upstreamViewport(w, game), w))
+					upstream_bars++;
+			}
 		}
 	}
-	CHECK(upstreamViewport({ 1367, 768 }, { 1068, 600 }).size == glm::uvec2(1367, 767), "upstream 1068x600 in 1367x768");
 
 	// any window (fullscreen, or window_game_aspect off): inside, centred, game's aspect, one side filled
 	std::mt19937 rng(1);
@@ -82,7 +131,7 @@ int main()
 		CHECK(vp.offset.x >= 0 && vp.offset.y >= 0 && dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1, "not centred: %ux%u at %d,%d in %ux%u", vp.size.x, vp.size.y, vp.offset.x, vp.offset.y, window.x, window.y);
 	}
 
-	printf("windows of the game's aspect: %ld cases, black bars: %ld (upstream's viewport: %ld)\n", cases, bars, upstream_bars);
+	printf("game-aspect windows: %ld cases, black bars: %ld (upstream's viewport: %ld)\n", cases, bars, upstream_bars);
 	printf("random windows: %ld cases\n", random_cases);
 	if (failures) {
 		printf("%d FAILED\n", failures);

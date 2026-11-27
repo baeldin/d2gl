@@ -349,18 +349,26 @@ void setWindow(HWND hwnd)
 	App.window.style |= WS_OVERLAPPEDWINDOW & ~(WS_SIZEBOX | WS_MAXIMIZEBOX);
 }
 
-void setWindowRect()
+static RECT monitorRect()
 {
 	HMONITOR monitor = MonitorFromWindow(App.hwnd, MONITOR_DEFAULTTONEAREST);
 	MONITORINFO monitor_info;
 	monitor_info.cbSize = sizeof(MONITORINFO);
 
 	GetMonitorInfo(monitor, &monitor_info);
-	RECT wr = monitor_info.rcMonitor;
+	return monitor_info.rcMonitor;
+}
+
+void setWindowRect()
+{
+	RECT wr = monitorRect();
 	LONG screen_w = wr.right - wr.left;
 	LONG screen_h = wr.bottom - wr.top;
 
 	if (!App.window.fullscreen) {
+		if (App.window.game_aspect)
+			App.window.size = gameAspectWindowSize(App.window.size_save, App.game.size, glm::uvec2(screen_w, screen_h));
+
 		if (App.window.size.x > (DWORD)screen_w)
 			App.window.size.x = screen_w;
 
@@ -394,6 +402,19 @@ void setWindowRect()
 		SetWindowPos_Og(App.hwnd, HWND_NOTOPMOST, wr.left, wr.top, (wr.right - wr.left), (wr.bottom - wr.top), SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
 		trace_log("Switched to fullscreen mode: %d x %d", App.window.size.x, App.window.size.y);
 	}
+}
+
+// ESR: the game resolution changed. A windowed window_game_aspect window takes the new aspect
+// (the caller then updates the metrics); the window is only touched when its size changes.
+void followGameAspect()
+{
+	if (App.window.fullscreen || !App.window.game_aspect || !App.hwnd)
+		return;
+
+	RECT mr = monitorRect();
+	const glm::uvec2 screen(mr.right - mr.left, mr.bottom - mr.top);
+	if (gameAspectWindowSize(App.window.size_save, App.game.size, screen) != App.window.size)
+		setWindowRect();
 }
 
 void setWindowMetrics()
