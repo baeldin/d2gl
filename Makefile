@@ -71,7 +71,7 @@ all: $(BUILD)/glide3x.dll
 $(PCH): d2gl/src/pch.h
 	@mkdir -p $(dir $@)
 	@echo "  PCH   $<"
-	@$(CXX) $(CXXFLAGS) -x c++-header $< -o $@
+	@$(CXX) $(CXXFLAGS) -MMD -MP -MF $@.d -x c++-header $< -o $@
 
 $(BUILD)/obj/%.o: %.cpp $(PCH)
 	@mkdir -p $(dir $@)
@@ -184,4 +184,4 @@ distclean:
 
 .PHONY: all deps deps-built test test-frame test-label clean distclean
 
--include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d)
+-include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d) $(PCH).d
