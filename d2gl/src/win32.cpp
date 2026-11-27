@@ -132,24 +132,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 		ImGui_ImplWin32_WndProcHandler(hWnd, uMsg, wParam, lParam);
 
 	switch (uMsg) {
-		// ESR: window_resizable, the user's resize keeps the aspect within these limits. Never
-		// tighter than the size D2GL itself gives the window (setWindowRect), which also comes here.
-		case WM_GETMINMAXINFO: {
-			LRESULT result = DefWindowProc(hWnd, uMsg, wParam, lParam);
-			if (userResizable()) {
-				const glm::uvec2 size = App.window.size;
-				SizeLimits lim = resizeLimits(resizeAspect(s_resize_start.x ? s_resize_start : size));
-				lim.min = glm::min(lim.min, size);
-				lim.max = glm::max(lim.max, size);
-
-				const glm::ivec2 frame = frameSize();
-				auto info = reinterpret_cast<MINMAXINFO*>(lParam);
-				info->ptMinTrackSize = { (LONG)lim.min.x + frame.x, (LONG)lim.min.y + frame.y };
-				info->ptMaxTrackSize = { (LONG)lim.max.x + frame.x, (LONG)lim.max.y + frame.y };
-			}
-			return result;
-		}
-
 		// ESR: Windows' sizing loop. The drag is held to the aspect while it happens; the game
 		// doesn't run meanwhile, so the window is rebuilt once at the end.
 		case WM_SIZING: {
@@ -186,6 +168,10 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 			break;
 		}
 
+		// ESR: no size limits here for window_resizable: under wine the X window manager doesn't get
+		// them and resizes the window past them, while the Win32 window stays at the limit, so the
+		// game was drawn bigger than the window and cut off. WM_SIZING and finishResize keep them.
+		case WM_GETMINMAXINFO:
 		case WM_NCLBUTTONDOWN:
 		case WM_NCLBUTTONUP:
 		case WM_NCPAINT:

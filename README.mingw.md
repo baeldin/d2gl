@@ -158,8 +158,7 @@ window handling in `win32.cpp`.
   window of the game's aspect; it is rounded now (fullscreen moves by at most a pixel).
 - **Resizing** (`window_resizable`, default on, Ctrl+O "Resizable Window"): the window gets a
   sizing border (no maximize button: maximize ignores the aspect) and keeps its aspect (the
-  game's with game aspect on, else its own), between 800x600 and the work area
-  (`WM_GETMINMAXINFO`, which wine also turns into the X window manager's size hints). The new size
+  game's with game aspect on, else its own), between 800x600 and the work area. The new size
   is saved as `window_width`/`window_height`; like moving, resizing ends "centered" until the next
   start. The rendering needs nothing new: `windowResize()` rebuilds the size-dependent buffers
   as for Alt+Enter, and every size is scaled like fullscreen.
@@ -172,6 +171,10 @@ window handling in `win32.cpp`.
     window manager forces its size back, it keeps it.
   - Size changes are taken from `WM_WINDOWPOSCHANGED` with `GetClientRect`, not `WM_SIZE`, which
     only comes if the game's window procedure passes the message on to `DefWindowProc`.
+  - No limits in `WM_GETMINMAXINFO`: wine doesn't give them to the window manager, which then made
+    the window smaller than the minimum while the Win32 window stayed at it, so the game was drawn
+    bigger than the window and cut off on the right or at the bottom (and never snapped back,
+    since the Win32 size already was valid). The drag (`WM_SIZING`) and the snap keep the limits.
 
 `make test-window` (native) checks the sizes: 187,320 game-aspect windows (12 game sizes, 10
 screens, heights 600-2160) keep the height when it fits, stay on the screen and show no black
