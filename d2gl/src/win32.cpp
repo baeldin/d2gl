@@ -22,6 +22,7 @@
 #include "helpers.h"
 #include "modules/hd_cursor.h"
 #include "option/menu.h"
+#include "window_size.h"
 
 #include <detours/detours.h>
 
@@ -397,16 +398,9 @@ void setWindowRect()
 
 void setWindowMetrics()
 {
-	App.viewport.size.x = App.window.size.x;
-	App.viewport.size.y = (uint32_t)(((float)App.game.size.y / App.game.size.x) * App.window.size.x);
-
-	if (App.viewport.size.y > App.window.size.y) {
-		App.viewport.size.x = (uint32_t)(((float)App.game.size.x / App.game.size.y) * App.window.size.y);
-		App.viewport.size.y = App.window.size.y;
-	}
-
-	App.viewport.offset.x = App.window.size.x / 2 - App.viewport.size.x / 2;
-	App.viewport.offset.y = App.window.size.y / 2 - App.viewport.size.y / 2;
+	const Viewport vp = fitViewport(App.window.size, App.game.size);
+	App.viewport.size = vp.size;
+	App.viewport.offset = vp.offset;
 	App.viewport.scale = { (float)App.viewport.size.x / App.game.size.x, (float)App.viewport.size.y / App.game.size.y };
 
 	// clang-format off

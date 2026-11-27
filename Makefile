@@ -176,12 +176,20 @@ $(BUILD)/label_box_test: tests/label_box/label-box-test.cpp d2gl/src/modules/hd_
 test-label: $(BUILD)/label_box_test
 	$(BUILD)/label_box_test
 
+# window and viewport sizes when the window takes the game's aspect (window_game_aspect), natively
+$(BUILD)/window_size_test: tests/window_size/window-size-test.cpp d2gl/src/window_size.h
+	@mkdir -p $(BUILD)
+	clang++ -std=c++20 -O2 -Id2gl/src -Id2gl/vendor/include $< -o $@
+
+test-window: $(BUILD)/window_size_test
+	$(BUILD)/window_size_test
+
 clean:
 	rm -rf $(BUILD)/obj $(BUILD)/*.dll $(BUILD)/*.log $(BUILD)/*.o $(PCH)
 
 distclean:
 	rm -rf $(BUILD)
 
-.PHONY: all deps deps-built test test-frame test-label clean distclean
+.PHONY: all deps deps-built test test-frame test-label test-window clean distclean
 
 -include $(OBJ:.o=.d) $(WRAPPER_OBJ:.o=.d) $(PCH).d
