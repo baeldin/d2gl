@@ -136,6 +136,9 @@ void saveIni()
 		"; Window takes the aspect ratio of the game resolution (16:9 game: 16:9 window).\n"
 		"; Window height (window_height) is kept, window width (window_width) will be ignored.\n"
 		"window_game_aspect=%s\n\n"
+		"; Window can be resized with the mouse, keeping its aspect ratio.\n"
+		"; The new size is saved as window_width/window_height.\n"
+		"window_resizable=%s\n\n"
 		"; Always centered window on launch.\n"
 		"; Window position (window_posx/window_posy) will be ignored.\n"
 		"centered_window=%s\n\n"
@@ -165,6 +168,7 @@ void saveIni()
 		App.window.size.x,
 		App.window.size.y,
 		boolString(App.window.game_aspect),
+		boolString(App.window.resizable),
 		boolString(App.window.centered),
 		App.window.position.x,
 		App.window.position.y,
@@ -320,6 +324,7 @@ void loadIni()
 		App.window.size.y = getInt("Screen", "window_height", App.window.size.y, 600, App.desktop_resolution.w);
 		App.window.size_save = App.window.size;
 		App.window.game_aspect = getBool("Screen", "window_game_aspect", App.window.game_aspect);
+		App.window.resizable = getBool("Screen", "window_resizable", App.window.resizable);
 
 		App.window.centered = getBool("Screen", "centered_window", App.window.centered);
 		App.window.position.x = getInt("Screen", "window_posx", App.window.position.x, App.desktop_resolution.x, App.desktop_resolution.z);

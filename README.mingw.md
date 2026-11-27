@@ -144,6 +144,43 @@ old default profile (`new_char`) did, plus a few highlights.
 D2Client tables and the client's real item tables, items built in the bit order of D2ESRutils'
 parser. `test.exe <excel folder> <file>` only checks a filter file.
 
+## Window size (ESR)
+
+Windowed mode only; fullscreen is as upstream. The sizes are in `d2gl/src/window_size.h`, the
+window handling in `win32.cpp`.
+
+- **Game aspect** (`[Screen] window_game_aspect`, default on, Ctrl+O "Game Aspect Ratio"): the
+  window keeps `window_height` and takes its width from the game resolution, so a 16:9 game
+  (SGD2FreeRes 1068x600, 1280x720) gets a 16:9 window instead of black bars. It follows every
+  change of the game resolution (`grSstWinOpen`, DDraw `setDisplayMode`): ESR's 800x600 menu is
+  4:3, so the window changes shape when joining and leaving a game.
+- **Viewport rounding:** upstream truncated the viewport, which left a 1-pixel black line in a
+  window of the game's aspect; it is rounded now (fullscreen moves by at most a pixel).
+- **Resizing** (`window_resizable`, default on, Ctrl+O "Resizable Window"): the window gets a
+  sizing border (no maximize button: maximize ignores the aspect) and keeps its aspect (the
+  game's with game aspect on, else its own), between 800x600 and the work area
+  (`WM_GETMINMAXINFO`, which wine also turns into the X window manager's size hints). The new size
+  is saved as `window_width`/`window_height`; like moving, resizing ends "centered" until the next
+  start. The rendering needs nothing new: `windowResize()` rebuilds the size-dependent buffers
+  as for Alt+Enter, and every size is scaled like fullscreen.
+  - Windows: `WM_SIZING` holds the drag to the aspect (the dragged edge follows the mouse, the
+    other side moves at the bottom or on the right). The game is paused during the drag, as when
+    moving the window, and is redrawn at the new size when it ends.
+  - wine: the X window manager resizes the window itself, without `WM_SIZING`, and the game keeps
+    running. Each size is drawn as it comes (with black bars while off the aspect); 300 ms after
+    the last change the window is put back to the aspect by the side that changed more. If the
+    window manager forces its size back, it keeps it.
+  - Size changes are taken from `WM_WINDOWPOSCHANGED` with `GetClientRect`, not `WM_SIZE`, which
+    only comes if the game's window procedure passes the message on to `DefWindowProc`.
+
+`make test-window` (native) checks the sizes: 187,320 game-aspect windows (12 game sizes, 10
+screens, heights 600-2160) keep the height when it fits, stay on the screen and show no black
+bars (upstream's viewport: 52,498 with a line); 2M random viewports fit, keep the aspect and are
+centred; the resize limits for 480 game/screen/frame combinations; 2M random `WM_SIZING` drags on
+all 8 edges keep the aspect and the limits, keep the opposite edges in place, follow the mouse,
+are stable when Windows sends them back, and aren't changed again when the drag ends; and a
+resize seen afterwards keeps the side that changed.
+
 ## Differences from the release that are expected
 
 - 7.6 MB instead of 2.8 MB: libstdc++ and glslang are linked statically, at -O2.

@@ -27,6 +27,7 @@
 #include "option/menu.h"
 #include "upscaler.h"
 #include "win32.h"
+#include "win32.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_impl_opengl3.h>
@@ -763,6 +764,7 @@ void Context::presentFrame()
 		m_frame.drawcall_count++;
 	}
 	option::Menu::instance().check();
+	win32::checkResize();
 
 	ReleaseSemaphore(m_semaphore_cpu[m_frame_index], 1, NULL);
 	m_frame_index = (m_frame_index + 1) % (App.frame_latency + 1);

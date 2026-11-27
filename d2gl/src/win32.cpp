@@ -21,6 +21,7 @@
 #include "d2/common.h"
 #include "helpers.h"
 #include "modules/hd_cursor.h"
+#include "option/ini.h"
 #include "option/menu.h"
 #include "window_size.h"
 
@@ -115,13 +116,76 @@ COLORREF WINAPI GetPixel(HDC hdc, int x, int y)
 	return 0;
 }
 
+static bool userResizable();
+static double resizeAspect(glm::uvec2 start);
+static glm::ivec2 frameSize();
+static SizeLimits resizeLimits(double aspect);
+static void windowSized();
+static void finishResize();
+
+static bool s_size_move = false;             // in Windows' modal move/size loop
+static glm::uvec2 s_resize_start = { 0, 0 }; // client size before the user's resize; 0 = none
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	if (App.ready && option::Menu::instance().isVisible())
 		ImGui_ImplWin32_WndProcHandler(hWnd, uMsg, wParam, lParam);
 
 	switch (uMsg) {
-		case WM_GETMINMAXINFO:
+		// ESR: window_resizable, the user's resize keeps the aspect within these limits. Never
+		// tighter than the size D2GL itself gives the window (setWindowRect), which also comes here.
+		case WM_GETMINMAXINFO: {
+			LRESULT result = DefWindowProc(hWnd, uMsg, wParam, lParam);
+			if (userResizable()) {
+				const glm::uvec2 size = App.window.size;
+				SizeLimits lim = resizeLimits(resizeAspect(s_resize_start.x ? s_resize_start : size));
+				lim.min = glm::min(lim.min, size);
+				lim.max = glm::max(lim.max, size);
+
+				const glm::ivec2 frame = frameSize();
+				auto info = reinterpret_cast<MINMAXINFO*>(lParam);
+				info->ptMinTrackSize = { (LONG)lim.min.x + frame.x, (LONG)lim.min.y + frame.y };
+				info->ptMaxTrackSize = { (LONG)lim.max.x + frame.x, (LONG)lim.max.y + frame.y };
+			}
+			return result;
+		}
+
+		// ESR: Windows' sizing loop. The drag is held to the aspect while it happens; the game
+		// doesn't run meanwhile, so the window is rebuilt once at the end.
+		case WM_SIZING: {
+			if (userResizable()) {
+				const glm::uvec2 start = s_resize_start.x ? s_resize_start : App.window.size;
+				const double aspect = resizeAspect(start);
+				auto rect = reinterpret_cast<RECT*>(lParam);
+				const Rect r = aspectSizingRect({ rect->left, rect->top, rect->right, rect->bottom }, (int)wParam, frameSize(), start, aspect, resizeLimits(aspect));
+				*rect = { r.left, r.top, r.right, r.bottom };
+				return TRUE;
+			}
+			return DefWindowProc(hWnd, uMsg, wParam, lParam);
+		}
+
+		case WM_ENTERSIZEMOVE: {
+			s_size_move = true;
+			if (userResizable() && !s_resize_start.x)
+				s_resize_start = App.window.size;
+			break;
+		}
+
+		case WM_EXITSIZEMOVE: {
+			s_size_move = false;
+			finishResize();
+			break;
+		}
+
+		// ESR: any size change: the window's own (setWindowRect, ignored), Windows' sizing loop, or
+		// the X window manager under wine. WM_SIZE isn't used: it only comes if the game's window
+		// procedure passes this on to DefWindowProc.
+		case WM_WINDOWPOSCHANGED: {
+			if (!(reinterpret_cast<WINDOWPOS*>(lParam)->flags & SWP_NOSIZE))
+				windowSized();
+			break;
+		}
+
 		case WM_NCLBUTTONDOWN:
 		case WM_NCLBUTTONUP:
 		case WM_NCPAINT:
@@ -149,6 +213,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 		case WM_NCHITTEST: {
 			LRESULT result = DefWindowProc(hWnd, uMsg, wParam, lParam);
+			if (userResizable())
+				return result;
+
 			switch (result) {
 				case HTBOTTOM:
 				case HTBOTTOMLEFT:
@@ -347,20 +414,39 @@ void setWindow(HWND hwnd)
 	App.window.style = GetWindowLong(App.hwnd, GWL_STYLE);
 	App.window.style &= ~(WS_POPUP | WS_GROUP | WS_DLGFRAME | WS_CLIPSIBLINGS | WS_TABSTOP);
 	App.window.style |= WS_OVERLAPPEDWINDOW & ~(WS_SIZEBOX | WS_MAXIMIZEBOX);
+	updateWindowStyle();
 }
 
-static RECT monitorRect()
+// ESR: window_resizable gives the windowed window a sizing border (no maximize button: maximize
+// would ignore the aspect). Takes effect with the next setWindowRect.
+void updateWindowStyle()
+{
+	if (App.window.resizable)
+		App.window.style |= WS_SIZEBOX;
+	else
+		App.window.style &= ~WS_SIZEBOX;
+}
+
+static MONITORINFO monitorInfo()
 {
 	HMONITOR monitor = MonitorFromWindow(App.hwnd, MONITOR_DEFAULTTONEAREST);
 	MONITORINFO monitor_info;
 	monitor_info.cbSize = sizeof(MONITORINFO);
 
 	GetMonitorInfo(monitor, &monitor_info);
-	return monitor_info.rcMonitor;
+	return monitor_info;
 }
+
+static RECT monitorRect()
+{
+	return monitorInfo().rcMonitor;
+}
+
+static bool s_own_resize = false; // setWindowRect is sizing the window, not the user
 
 void setWindowRect()
 {
+	s_own_resize = true;
 	RECT wr = monitorRect();
 	LONG screen_w = wr.right - wr.left;
 	LONG screen_h = wr.bottom - wr.top;
@@ -392,7 +478,7 @@ void setWindowRect()
 		wr.bottom -= wr_test.top;
 
 		AdjustWindowRect(&wr, App.window.style, FALSE);
-		SetWindowPos_Og(App.hwnd, HWND_NOTOPMOST, wr.left, wr.top, (wr.right - wr.left), (wr.bottom - wr.top), SWP_SHOWWINDOW);
+		SetWindowPos_Og(App.hwnd, HWND_NOTOPMOST, wr.left, wr.top, (wr.right - wr.left), (wr.bottom - wr.top), SWP_SHOWWINDOW | SWP_FRAMECHANGED);
 		trace_log("Switched to windowed mode: %d x %d", App.window.size.x, App.window.size.y);
 	} else {
 		SetWindowLong(App.hwnd, GWL_STYLE, App.window.style & ~WS_OVERLAPPEDWINDOW);
@@ -402,6 +488,7 @@ void setWindowRect()
 		SetWindowPos_Og(App.hwnd, HWND_NOTOPMOST, wr.left, wr.top, (wr.right - wr.left), (wr.bottom - wr.top), SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
 		trace_log("Switched to fullscreen mode: %d x %d", App.window.size.x, App.window.size.y);
 	}
+	s_own_resize = false;
 }
 
 // ESR: the game resolution changed. A windowed window_game_aspect window takes the new aspect
@@ -415,6 +502,118 @@ void followGameAspect()
 	const glm::uvec2 screen(mr.right - mr.left, mr.bottom - mr.top);
 	if (gameAspectWindowSize(App.window.size_save, App.game.size, screen) != App.window.size)
 		setWindowRect();
+}
+
+// ESR: resizing by the user (window_resizable). Windows holds the drag to the aspect (WM_SIZING)
+// and ends it with WM_EXITSIZEMOVE. Under wine the X window manager resizes the window freely and
+// the game keeps running: every size is drawn as it comes, and once the size has stayed the same
+// for RESIZE_SETTLE_MS the window is put back to the aspect.
+constexpr DWORD RESIZE_SETTLE_MS = 300;
+static DWORD s_resize_tick = 0;                // when the size last changed outside the sizing loop
+static glm::uvec2 s_resize_refused = { 0, 0 }; // a size the window manager forced back once
+
+static bool userResizable()
+{
+	return App.window.resizable && !App.window.fullscreen && App.hwnd;
+}
+
+// The aspect a resize keeps: the game's with window_game_aspect, else the window's own.
+static double resizeAspect(glm::uvec2 start)
+{
+	if (App.window.game_aspect && App.game.size.x && App.game.size.y)
+		return (double)App.game.size.x / App.game.size.y;
+	return start.x && start.y ? (double)start.x / start.y : 4.0 / 3.0;
+}
+
+static glm::ivec2 frameSize()
+{
+	RECT r = { 0, 0, 0, 0 };
+	AdjustWindowRect(&r, App.window.style, FALSE);
+	return { r.right - r.left, r.bottom - r.top };
+}
+
+static SizeLimits resizeLimits(double aspect)
+{
+	const RECT work = monitorInfo().rcWork;
+	const glm::ivec2 frame = frameSize();
+	const glm::ivec2 area = { work.right - work.left - frame.x, work.bottom - work.top - frame.y };
+	return aspectLimits(aspect, glm::uvec2(glm::max(area, glm::ivec2(1))));
+}
+
+static void windowSized()
+{
+	if (!userResizable() || s_own_resize || !App.ready || IsIconic(App.hwnd) || IsZoomed(App.hwnd))
+		return;
+
+	RECT cr;
+	GetClientRect(App.hwnd, &cr);
+	const glm::uvec2 size = { (uint32_t)cr.right, (uint32_t)cr.bottom };
+	if (!size.x || !size.y || size == App.window.size)
+		return;
+
+	if (!s_resize_start.x)
+		s_resize_start = App.window.size;
+	s_resize_tick = GetTickCount();
+
+	App.window.size = size;
+	windowResize();
+}
+
+// The user's resize is over: back to the aspect if it isn't there (once: a window manager that
+// forces its size back gets it, with black bars), and kept as window_width/window_height, like a
+// size set in Ctrl+O. Like moving it, resizing ends "centered window" until the next start.
+static void finishResize()
+{
+	const glm::uvec2 start = s_resize_start;
+	s_resize_start = { 0, 0 };
+	if (!start.x || !userResizable() || App.window.size == start)
+		return;
+
+	const glm::uvec2 dragged = App.window.size;
+	const double aspect = resizeAspect(start);
+	glm::uvec2 size = snapToAspect(dragged, start, aspect, resizeLimits(aspect));
+	if (dragged == s_resize_refused)
+		size = dragged;
+	s_resize_refused = size != dragged ? dragged : glm::uvec2(0, 0);
+
+	RECT wr;
+	GetWindowRect(App.hwnd, &wr);
+	App.window.position = { wr.left, wr.top };
+	App.window.centered = false;
+	App.window.size_save = size;
+
+	App.resolutions.selected = 0;
+	for (size_t i = 1; i < App.resolutions.items.size(); i++) {
+		if (App.resolutions.items[i].value == size) {
+			App.resolutions.selected = (int)i;
+			break;
+		}
+	}
+
+	if (option::Menu::instance().isVisible()) {
+		auto option = option::Menu::instance().getOption();
+		option->window.size_save = size;
+		option->window.position = App.window.position;
+		option->window.centered = false;
+		option->pos_changed = true;
+	}
+
+	option::saveInt("Screen", "window_width", size.x);
+	option::saveInt("Screen", "window_height", size.y);
+	trace_log("Window resized: %d x %d (dragged to %d x %d)", size.x, size.y, dragged.x, dragged.y);
+
+	if (size != dragged) {
+		App.window.size = size;
+		setWindowRect();
+		windowResize();
+	}
+}
+
+// Once per frame (Context::presentFrame): ends a resize that happened outside Windows' sizing loop.
+void checkResize()
+{
+	if (s_resize_start.x && !s_size_move && GetTickCount() - s_resize_tick >= RESIZE_SETTLE_MS)
+		finishResize();
 }
 
 void setWindowMetrics()

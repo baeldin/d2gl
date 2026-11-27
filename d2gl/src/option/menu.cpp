@@ -241,6 +241,9 @@ void Menu::draw()
 			drawCheckbox_m("Auto Minimize", m_options.window.auto_minimize, "Auto minimize when lose focus while in fullscreen.", auto_minimize);
 			checkChanged(m_options.window.auto_minimize != App.window.auto_minimize);
 			drawSeparator();
+			drawCheckbox_m("Resizable Window", m_options.window.resizable, "Resize with the mouse, aspect ratio kept.", resizable);
+			checkChanged(m_options.window.resizable != App.window.resizable);
+			drawSeparator();
 			drawCheckbox_m("Dark Mode", m_options.window.dark_mode, "Dark window title bar. Affect on next launch.", dark_mode);
 			checkChanged(m_options.window.dark_mode != App.window.dark_mode);
 			childEnd();
@@ -258,6 +261,8 @@ void Menu::draw()
 					App.window.size = m_options.window.size_save;
 					App.window.size_save = m_options.window.size_save;
 					App.window.game_aspect = m_options.window.game_aspect;
+					App.window.resizable = m_options.window.resizable;
+					win32::updateWindowStyle();
 					App.window.centered = m_options.window.centered;
 					App.window.position = m_options.window.position;
 					App.cursor.unlock = m_options.unlock_cursor;
@@ -271,6 +276,7 @@ void Menu::draw()
 					saveInt("Screen", "window_width", App.window.size.x);
 					saveInt("Screen", "window_height", App.window.size.y);
 					saveBool("Screen", "window_game_aspect", App.window.game_aspect);
+					saveBool("Screen", "window_resizable", App.window.resizable);
 					saveBool("Screen", "centered_window", App.window.centered);
 					saveInt("Screen", "window_posx", App.window.position.x);
 					saveInt("Screen", "window_posy", App.window.position.y);

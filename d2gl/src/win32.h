@@ -62,8 +62,10 @@ COLORREF WINAPI GetPixel(HDC hdc, int x, int y);
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
 void setWindow(HWND hwnd);
+void updateWindowStyle();
 void setWindowRect();
 void followGameAspect();
+void checkResize();
 void setWindowMetrics();
 void setCursorLock();
 void setCursorUnlock();
