@@ -184,6 +184,10 @@ all 8 edges keep the aspect and the limits, keep the opposite edges in place, fo
 are stable when Windows sends them back, and aren't changed again when the drag ends; and a
 resize seen afterwards keeps the side that changed.
 
+Played by the user on wine 9.0 (2026-11-27): the window changes shape on joining and leaving a
+game, and resizing works in every direction, also below the minimum (fixed in `941bebf`). Not
+tested on Windows yet, so the `WM_SIZING` path is checked only by `make test-window`.
+
 ## Differences from the release that are expected
 
 - 7.6 MB instead of 2.8 MB: libstdc++ and glslang are linked statically, at -O2.
